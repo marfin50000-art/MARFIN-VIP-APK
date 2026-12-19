@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private lateinit var keyInput: EditText
     private lateinit var scriptFile: File
 
+    @Volatile
     private var licenseValid = false
 
     private val deviceId: String
@@ -47,21 +48,23 @@ class MainActivity : Activity() {
             setBackgroundColor(dark)
         }
 
+        setContentView(root)
+
         try {
             scriptFile = File(filesDir, "marfin_vip.sh")
-            assets.open("marfin_vip.sh").use { input ->
-                scriptFile.outputStream().use { input.copyTo(it) }
-            }
-            scriptFile.setExecutable(true)
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "Script tidak ditemukan: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
-        }
 
-        setContentView(root)
+            assets.open("marfin_vip.sh").use { input ->
+                scriptFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+
+            scriptFile.setExecutable(true)
+
+        } catch (e: Exception) {
+            toast("Gagal memuat marfin_vip.sh: ${e.message}")
+            return
+        }
 
         val savedKey = getPreferences(0)
             .getString("license_key", null)
@@ -81,7 +84,23 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(205, 165, 255))
             setPadding(0, 20, 0, 25)
         }
+
         root.addView(title)
+    }
+
+    private fun makeButton(
+        label: String,
+        action: () -> Unit
+    ): Button {
+        return Button(this).apply {
+            text = label
+            setTextColor(Color.WHITE)
+            setBackgroundColor(purple)
+            isAllCaps = false
+            setOnClickListener {
+                action()
+            }
+        }
     }
 
     private fun showActivation() {
@@ -96,6 +115,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setPadding(0, 10, 0, 20)
         }
+
         root.addView(subtitle)
 
         keyInput = EditText(this).apply {
@@ -113,15 +133,17 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(-1, -2)
         )
 
-        root.addView(makeButton("AKTIFKAN LICENSE") {
-            val key = keyInput.text.toString().trim()
+        root.addView(
+            makeButton("AKTIFKAN LICENSE") {
+                val key = keyInput.text.toString().trim()
 
-            if (key.isEmpty()) {
-                toast("Masukkan License Key terlebih dahulu")
-            } else {
-                verifyLicense(key, false)
+                if (key.isEmpty()) {
+                    toast("Masukkan License Key terlebih dahulu")
+                } else {
+                    verifyLicense(key, false)
+                }
             }
-        })
+        )
 
         val info = TextView(this).apply {
             text = "APP ID: $appId\nDEVICE ID: $deviceId"
@@ -129,10 +151,13 @@ class MainActivity : Activity() {
             setTextColor(Color.LTGRAY)
             setPadding(5, 25, 5, 10)
         }
+
         root.addView(info)
     }
 
     private fun verifyLicense(key: String, automatic: Boolean) {
+        licenseValid = false
+
         root.removeAllViews()
         addTitle()
 
@@ -143,23 +168,27 @@ class MainActivity : Activity() {
             textSize = 15f
             setPadding(20, 30, 20, 30)
         }
+
         root.addView(loading)
 
         Thread {
             var valid = false
             var message = "Gagal terhubung ke server"
 
+            var connection: HttpURLConnection? = null
+
             try {
-                val connection =
+                connection =
                     URL(server).openConnection() as HttpURLConnection
 
                 connection.requestMethod = "POST"
                 connection.connectTimeout = 15000
                 connection.readTimeout = 15000
                 connection.doOutput = true
+
                 connection.setRequestProperty(
                     "Content-Type",
-                    "application/json"
+                    "application/json; charset=UTF-8"
                 )
 
                 val request = JSONObject().apply {
@@ -168,11 +197,14 @@ class MainActivity : Activity() {
                     put("device_id", deviceId)
                 }
 
-                connection.outputStream.use {
-                    it.write(request.toString().toByteArray(Charsets.UTF_8))
+                connection.outputStream.use { stream ->
+                    stream.write(
+                        request.toString().toByteArray(Charsets.UTF_8)
+                    )
                 }
 
                 val code = connection.responseCode
+
                 val stream = if (code in 200..299) {
                     connection.inputStream
                 } else {
@@ -184,16 +216,23 @@ class MainActivity : Activity() {
                 } ?: "{}"
 
                 val json = JSONObject(response)
-                valid = json.optBoolean("ok", false)
+
+                valid = code in 200..299 &&
+                    json.optBoolean("ok", false)
+
                 message = json.optString(
                     "message",
-                    json.optString("error", "Verifikasi gagal")
+                    json.optString(
+                        "error",
+                        if (valid) "License aktif"
+                        else "Verifikasi gagal (HTTP $code)"
+                    )
                 )
-
-                connection.disconnect()
 
             } catch (e: Exception) {
                 message = "Koneksi gagal: ${e.message}"
+            } finally {
+                connection?.disconnect()
             }
 
             runOnUiThread {
@@ -206,6 +245,7 @@ class MainActivity : Activity() {
 
                     showDashboard()
                     toast("LICENSE VALID")
+
                 } else {
                     licenseValid = false
 
@@ -217,6 +257,7 @@ class MainActivity : Activity() {
                     toast(message)
                 }
             }
+
         }.start()
     }
 
@@ -233,18 +274,20 @@ class MainActivity : Activity() {
             setPadding(12, 18, 12, 18)
             setBackgroundColor(panel)
         }
+
         root.addView(status)
 
         val warning = TextView(this).apply {
-            text = "ROOT CONTROL CENTER\nPastikan memahami dampak pengaturan sebelum menggunakannya."
+            text = "MARFIN VIP CONTROL CENTER\nPastikan memahami dampak pengaturan sebelum menggunakannya."
             textSize = 13f
             setTextColor(Color.LTGRAY)
             setPadding(4, 20, 4, 18)
         }
+
         root.addView(warning)
 
         output = TextView(this).apply {
-            text = "Status: belum diperiksa\nTekan STATUS untuk memeriksa aturan."
+            text = "Status: belum diperiksa\nTekan STATUS untuk memeriksa."
             textSize = 14f
             setTextColor(Color.WHITE)
             setPadding(14, 18, 14, 18)
@@ -259,42 +302,36 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(-1, 0, 1f)
         )
 
-        root.addView(makeButton("ON • AKTIFKAN BLOKIR") {
-            runRoot("on")
-        })
-
-        root.addView(makeButton("OFF • HAPUS ATURAN MARFIN") {
-            runRoot("off")
-        })
-
-        root.addView(makeButton("STATUS • PERIKSA") {
-            runRoot("status")
-        })
-
-        root.addView(makeButton("CEK ULANG LICENSE") {
-            val key = getPreferences(0)
-                .getString("license_key", "") ?: ""
-
-            if (key.isNotEmpty()) {
-                verifyLicense(key, true)
-            } else {
-                showActivation()
+        root.addView(
+            makeButton("ON • AKTIFKAN BLOKIR") {
+                runRoot("on")
             }
-        })
-    }
+        )
 
-    private fun makeButton(
-        label: String,
-        action: () -> Unit
-    ): Button {
-        return Button(this).apply {
-            text = label
-            setTextColor(Color.WHITE)
-            setBackgroundColor(purple)
-            setOnClickListener {
-                action()
+        root.addView(
+            makeButton("OFF • HAPUS ATURAN MARFIN") {
+                runRoot("off")
             }
-        }
+        )
+
+        root.addView(
+            makeButton("STATUS • PERIKSA") {
+                runRoot("status")
+            }
+        )
+
+        root.addView(
+            makeButton("CEK ULANG LICENSE") {
+                val key = getPreferences(0)
+                    .getString("license_key", "") ?: ""
+
+                if (key.isNotEmpty()) {
+                    verifyLicense(key, true)
+                } else {
+                    showActivation()
+                }
+            }
+        )
     }
 
     private fun runRoot(command: String) {
@@ -303,17 +340,24 @@ class MainActivity : Activity() {
             return
         }
 
-        output.text = "Meminta izin root..."
+        if (command !in setOf("on", "off", "status")) {
+            toast("Perintah tidak dikenal")
+            return
+        }
+
+        output.text = "Menjalankan perintah $command...\nMeminta izin root..."
 
         Thread {
             try {
                 val safePath = scriptFile.absolutePath
                     .replace("'", "'\\''")
 
+                val shellCommand = "sh '$safePath' $command"
+
                 val process = ProcessBuilder(
                     "su",
                     "-c",
-                    "sh '$safePath' $command
+                    shellCommand
                 ).redirectErrorStream(true).start()
 
                 val result = process.inputStream
