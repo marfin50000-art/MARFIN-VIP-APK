@@ -1,0 +1,47 @@
+name: Build MARFIN VIP APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download source
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Prepare Android project
+        run: |
+          mkdir -p app/src/main/java/com/marfin/vip
+          mkdir -p app/src/main/assets
+          if [ -f build.gradle.kts ]; then
+            mv build.gradle.kts app/build.gradle.kts
+          fi
+          mv AndroidManifest.xml app/src/main/AndroidManifest.xml
+          mv MainActivity.kt app/src/main/java/com/marfin/vip/MainActivity.kt
+          mv marfin_vip.sh app/src/main/assets/marfin_vip.sh
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+          }
+          EOF
+
+      - name: Build APK
+        run: |
+          gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MARFIN-VIP-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
