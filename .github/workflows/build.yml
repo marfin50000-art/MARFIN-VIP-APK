@@ -3,7 +3,8 @@ name: Build MARFIN VIP APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
@@ -13,22 +14,39 @@ jobs:
       - name: Download source
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Prepare Android project
         run: |
+          set -e
+
           mkdir -p app/src/main/java/com/marfin/vip
           mkdir -p app/src/main/assets
+
           if [ -f build.gradle.kts ]; then
             mv build.gradle.kts app/build.gradle.kts
           fi
+
           mv AndroidManifest.xml app/src/main/AndroidManifest.xml
           mv MainActivity.kt app/src/main/java/com/marfin/vip/MainActivity.kt
           mv marfin_vip.sh app/src/main/assets/marfin_vip.sh
+
+          if [ -f marfin_logo.png ]; then
+            cp marfin_logo.png app/src/main/assets/marfin_logo.png
+            echo "Logo MARFIN VIP berhasil disiapkan."
+          else
+            echo "Logo tidak ditemukan."
+          fi
+
           cat > build.gradle.kts <<'EOF'
           plugins {
               id("com.android.application") version "8.7.3" apply false
@@ -45,3 +63,4 @@ jobs:
         with:
           name: MARFIN-VIP-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
