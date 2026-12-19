@@ -1,3 +1,4 @@
+
 package com.marfin.vip
 
 import android.app.Activity
@@ -18,7 +19,9 @@ class MainActivity : Activity() {
     private val dark = Color.rgb(13, 10, 20)
     private val panel = Color.rgb(35, 25, 48)
 
+    // App ID otomatis, tidak ditampilkan kepada pengguna.
     private val appId = "marfin-vip"
+
     private val server =
         "https://marfinvipgetkeyupload-1.vercel.app/api/verify"
 
@@ -146,7 +149,7 @@ class MainActivity : Activity() {
         )
 
         val info = TextView(this).apply {
-            text = "APP ID: $appId\nDEVICE ID: $deviceId"
+            text = "DEVICE ID: $deviceId"
             textSize = 11f
             setTextColor(Color.LTGRAY)
             setPadding(5, 25, 5, 10)
@@ -267,7 +270,7 @@ class MainActivity : Activity() {
         addTitle()
 
         val status = TextView(this).apply {
-            text = "✓ LICENSE VALID\nAPP ID: $appId\nDEVICE: $deviceId"
+            text = "✓ LICENSE VALID\nDEVICE: $deviceId"
             textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(180, 255, 190))
