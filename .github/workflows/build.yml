@@ -1,3 +1,4 @@
+
 name: Build MARFIN VIP APK
 
 on:
@@ -31,6 +32,13 @@ jobs:
 
           mkdir -p app/src/main/java/com/marfin/vip
           mkdir -p app/src/main/assets
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+          mkdir -p app/src/main/res/mipmap-hdpi
+          mkdir -p app/src/main/res/mipmap-mdpi
+          mkdir -p app/src/main/res/mipmap-xhdpi
+          mkdir -p app/src/main/res/mipmap-xxhdpi
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
 
           if [ -f build.gradle.kts ]; then
             mv build.gradle.kts app/build.gradle.kts
@@ -42,9 +50,25 @@ jobs:
 
           if [ -f marfin_logo.png ]; then
             cp marfin_logo.png app/src/main/assets/marfin_logo.png
-            echo "Logo MARFIN VIP berhasil disiapkan."
-          else
-            echo "Logo tidak ditemukan."
+          fi
+
+          # Pasang ikon MARFIN VIP
+          if [ -f ic_launcher.png ]; then
+            for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+              cp ic_launcher.png "app/src/main/res/mipmap-${density}/ic_launcher.png"
+            done
+          fi
+
+          if [ -f ic_launcher.xml ]; then
+            cp ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          fi
+
+          if [ -f ic_launcher_foreground.png ]; then
+            cp ic_launcher_foreground.png app/src/main/res/drawable/ic_launcher_foreground.png
+          fi
+
+          if [ -f ic_launcher_background.xml ]; then
+            cp ic_launcher_background.xml app/src/main/res/drawable/ic_launcher_background.xml
           fi
 
           cat > build.gradle.kts <<'EOF'
@@ -55,8 +79,7 @@ jobs:
           EOF
 
       - name: Build APK
-        run: |
-          gradle assembleDebug
+        run: gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
