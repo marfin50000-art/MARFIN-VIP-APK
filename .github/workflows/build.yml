@@ -31,53 +31,64 @@ jobs:
 
           mkdir -p app/src/main/java/com/marfin/vip
           mkdir -p app/src/main/assets
-          mkdir -p app/src/main/res/drawable
           mkdir -p app/src/main/res/values
-          mkdir -p app/src/main/res/mipmap-anydpi-v26
-          mkdir -p app/src/main/res/mipmap-hdpi
           mkdir -p app/src/main/res/mipmap-mdpi
+          mkdir -p app/src/main/res/mipmap-hdpi
           mkdir -p app/src/main/res/mipmap-xhdpi
           mkdir -p app/src/main/res/mipmap-xxhdpi
           mkdir -p app/src/main/res/mipmap-xxxhdpi
 
-          if [ -f build.gradle.kts ]; then
-            mv build.gradle.kts app/build.gradle.kts
-          fi
-
-          mv AndroidManifest.xml app/src/main/AndroidManifest.xml
+          mv build.gradle.kts app/build.gradle.kts
           mv MainActivity.kt app/src/main/java/com/marfin/vip/MainActivity.kt
           mv marfin_vip.sh app/src/main/assets/marfin_vip.sh
 
-          if [ -f marfin_logo.png ]; then
-            cp marfin_logo.png app/src/main/assets/marfin_logo.png
-          fi
+          # Buat Manifest baru yang bersih
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application
+                  android:allowBackup="true"
+                  android:label="MARFIN VIP"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:usesCleartextTraffic="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
 
-          # Ikon aplikasi
-          if [ -f ic_launcher.png ]; then
+          # Cari gambar ikon PNG di halaman utama repository
+          ICON=$(find . -maxdepth 1 -type f -iname 'ic_launcher*.png' | head -n 1)
+
+          if [ -n "$ICON" ]; then
             for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-              cp ic_launcher.png "app/src/main/res/mipmap-${density}/ic_launcher.png"
+              cp "$ICON" "app/src/main/res/mipmap-${density}/ic_launcher.png"
             done
+            echo "Ikon MARFIN VIP ditemukan: $ICON"
+          else
+            echo "ERROR: File ic_launcher PNG tidak ditemukan"
+            exit 1
           fi
 
-          if [ -f ic_launcher.xml ]; then
-            cp ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-          fi
-
-          if [ -f ic_launcher_foreground.png ]; then
-            cp ic_launcher_foreground.png app/src/main/res/drawable/ic_launcher_foreground.png
-          fi
-
-          if [ -f ic_launcher_background.xml ]; then
-            cp ic_launcher_background.xml app/src/main/res/drawable/ic_launcher_background.xml
-          fi
-
-          # Warna latar ikon
           cat > app/src/main/res/values/colors.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
               <color name="ic_launcher_background">#1A1025</color>
           </resources>
           EOF
+
+          if [ -f marfin_logo.png ]; then
+            cp marfin_logo.png app/src/main/assets/marfin_logo.png
+          fi
 
           cat > build.gradle.kts <<'EOF'
           plugins {
