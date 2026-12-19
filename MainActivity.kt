@@ -1,4 +1,3 @@
-
 package com.marfin.vip
 
 import android.app.Activity
@@ -6,7 +5,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.graphics.Color
 import android.view.Gravity
-import android.view.View
 import android.widget.*
 import android.text.InputType
 import org.json.JSONObject
@@ -43,18 +41,27 @@ class MainActivity : Activity() {
         window.statusBarColor = dark
         window.navigationBarColor = dark
 
-        scriptFile = File(filesDir, "marfin_vip.sh")
-
-        assets.open("marfin_vip.sh").use { input ->
-            scriptFile.outputStream().use { input.copyTo(it) }
-        }
-        scriptFile.setExecutable(true)
-
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 25, 24, 24)
             setBackgroundColor(dark)
         }
+
+        try {
+            scriptFile = File(filesDir, "marfin_vip.sh")
+            assets.open("marfin_vip.sh").use { input ->
+                scriptFile.outputStream().use { input.copyTo(it) }
+            }
+            scriptFile.setExecutable(true)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Script tidak ditemukan: ${e.message}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
+        setContentView(root)
 
         val savedKey = getPreferences(0)
             .getString("license_key", null)
@@ -106,8 +113,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(-1, -2)
         )
 
-        val activate = makeButton("AKTIFKAN LICENSE")
-        activate.setOnClickListener {
+        root.addView(makeButton("AKTIFKAN LICENSE") {
             val key = keyInput.text.toString().trim()
 
             if (key.isEmpty()) {
@@ -115,9 +121,7 @@ class MainActivity : Activity() {
             } else {
                 verifyLicense(key, false)
             }
-        }
-
-        root.addView(activate)
+        })
 
         val info = TextView(this).apply {
             text = "APP ID: $appId\nDEVICE ID: $deviceId"
@@ -129,10 +133,8 @@ class MainActivity : Activity() {
     }
 
     private fun verifyLicense(key: String, automatic: Boolean) {
-        if (!automatic) {
-            root.removeAllViews()
-            addTitle()
-        }
+        root.removeAllViews()
+        addTitle()
 
         val loading = TextView(this).apply {
             text = "MEMERIKSA LICENSE KEY..."
@@ -206,6 +208,7 @@ class MainActivity : Activity() {
                     toast("LICENSE VALID")
                 } else {
                     licenseValid = false
+
                     getPreferences(0).edit()
                         .remove("license_key")
                         .apply()
@@ -250,6 +253,7 @@ class MainActivity : Activity() {
 
         val scroll = ScrollView(this)
         scroll.addView(output)
+
         root.addView(
             scroll,
             LinearLayout.LayoutParams(-1, 0, 1f)
@@ -282,12 +286,14 @@ class MainActivity : Activity() {
     private fun makeButton(
         label: String,
         action: () -> Unit
-    ): Button = Button(this).apply {
-        text = label
-        setTextColor(Color.WHITE)
-        setBackgroundColor(purple)
-        setOnClickListener {
-            action()
+    ): Button {
+        return Button(this).apply {
+            text = label
+            setTextColor(Color.WHITE)
+            setBackgroundColor(purple)
+            setOnClickListener {
+                action()
+            }
         }
     }
 
@@ -307,7 +313,7 @@ class MainActivity : Activity() {
                 val process = ProcessBuilder(
                     "su",
                     "-c",
-                    "sh '$safePath' $command"
+                    "sh '$safePath' $command
                 ).redirectErrorStream(true).start()
 
                 val result = process.inputStream
